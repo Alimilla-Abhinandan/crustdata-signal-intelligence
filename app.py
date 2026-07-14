@@ -1,8 +1,12 @@
 import sys
+import logging
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from rich.theme import Theme
+
+# Setup logging configuration at the application entry point
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(name)s - %(message)s")
 
 # Import the engine and model
 from engine import SignalScoutEngine, CompetitorSignal
@@ -21,14 +25,14 @@ console = Console(theme=custom_theme)
 def generate_outreach_email(target: CompetitorSignal) -> str:
     """
     Generates a high-agency, crisp cold outreach email based on the competitor signals
-    and campaign categories. Leads with the specific competitor signal and pitching 
+    and campaign categories. Leads with the specific competitor signal and pitching
     Crustdata's real-time API advantage.
     """
     company = target.company_name
     role = target.job_title
     competitor = target.competitor
     sentiment_list = target.sentiment_keywords
-    
+
     if target.campaign_category == "Displacement":
         # High pain lead targeting competitor friction/gaps
         key_pains = f"'{sentiment_list[0]}'" if len(sentiment_list) == 1 else f"'{sentiment_list[0]}' and '{sentiment_list[1]}'"
@@ -47,7 +51,7 @@ def generate_outreach_email(target: CompetitorSignal) -> str:
             f"Growth Engineer, Crustdata"
         )
     else:
-        # Standard enrichment lead
+        # Confirmed active user of a competitor tool — standard enrichment/expansion lead
         subject = f"real-time data pipeline for {company}'s outbound setup"
         body = (
             f"Hi team at {company},\n\n"
@@ -61,40 +65,36 @@ def generate_outreach_email(target: CompetitorSignal) -> str:
             f"Best,\n"
             f"Growth Engineer, Crustdata"
         )
-        
+
     return f"Subject: {subject}\n\n{body}"
 
 def main():
     console.print(Panel(
         "[brand]CRUSTDATA COMPETITOR SIGNAL INTELLIGENCE SYSTEM[/brand]\n"
-        "[italic]Growth Engineering Pipeline - Mined Leads & High-Agency Outreach Engine[/italic]",
+        "[italic]Growth Engineering Pipeline - Live API Signals & High-Agency Outreach Engine[/italic]",
         border_style="magenta"
     ))
-    
+
     # Initialize engine
     scout = SignalScoutEngine()
-    
-    # Run fetch_live_signals (falls back to mock pipeline internally if URL is empty or fails)
-    console.print("\n[info][*] Activating scraper and fetching job board signals...[/info]")
-    html_corpus = scout.fetch_live_signals()
-    
-    # Analyze raw content
-    console.print("[info][*] Processing HTML, executing competitors keywords evaluation and validation...[/info]")
-    targets = scout.analyze_signals(html_corpus)
-    
+
+    # Run the full pipeline: live Crustdata API fetch + signal scoring
+    console.print("\n[info][*] Querying Crustdata Job Search API and scoring signals...[/info]")
+    targets = scout.run(limit=100)
+
     if not targets:
         console.print("[warning][!] No matching competitor signals detected.[/warning]")
         sys.exit(0)
-        
+
     # Render rich tabular view of all mined leads
     table = Table(title="Qualified Outreach Targets", show_header=True, header_style="bold magenta")
     table.add_column("Company", style="bold white", width=18)
     table.add_column("Hiring For (Role)", style="cyan", width=26)
     table.add_column("Competitor", style="yellow", width=12)
-    table.add_column("Category", style="bold red" )
+    table.add_column("Category", style="bold red")
     table.add_column("Sentiment Keywords", style="italic blue")
     table.add_column("Score", style="bold green", justify="right")
-    
+
     for lead in targets:
         kws_str = ", ".join(lead.sentiment_keywords) if lead.sentiment_keywords else "N/A"
         category_style = "bold red" if lead.campaign_category == "Displacement" else "bold green"
@@ -106,18 +106,18 @@ def main():
             kws_str,
             f"{lead.confidence_score}/10"
         )
-        
+
     console.print("\n")
     console.print(table)
     console.print("\n")
-    
+
     # Generate and print high-agency personalization drafts
     console.print("[info][*] Generating cold outreach sequences...[/info]\n")
-    
+
     for idx, lead in enumerate(targets, 1):
         email_str = generate_outreach_email(lead)
         lead_color = "red" if lead.campaign_category == "Displacement" else "green"
-        
+
         console.print(Panel(
             email_str,
             title=f"[cyan]Target #{idx}: {lead.company_name} ({lead.competitor} - {lead.campaign_category})[/cyan]",
